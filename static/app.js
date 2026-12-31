@@ -948,6 +948,12 @@ const SITE_URLS = {
   x: "https://x.com",
   twitter: "https://x.com",
   discord: "https://discord.com/app",
+  vscode: "https://vscode.dev",
+  "vs code": "https://vscode.dev",
+  calculator: "https://www.google.com/search?q=calculator",
+  calc: "https://www.google.com/search?q=calculator",
+  notepad: "https://keep.google.com",
+  paint: "https://jspaint.app",
 };
 const openedSiteTabs = {};
 

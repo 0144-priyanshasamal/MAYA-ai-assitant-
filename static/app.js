@@ -1011,8 +1011,49 @@ chatForm.addEventListener("submit", async (event) => {
     return;
   }
 
+const isLocalHost = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+
+function buildClientSearchUrl(query, site) {
+  const q = query.trim();
+  const key = site.toLowerCase().replace(/\s+/g, "");
+  if (key === "youtube") {
+    return { label: "YouTube", url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` };
+  }
+  if (key === "linkedin") {
+    const isJob = /\bjobs?\b/i.test(q);
+    const cleaned = q.replace(/\bjobs?\b(\s+(?:on|in|for))?/gi, "").trim() || q;
+    const url = isJob
+      ? `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(cleaned)}`
+      : `https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(cleaned)}`;
+    return { label: isJob ? "LinkedIn Jobs" : "LinkedIn", url };
+  }
+  const map = {
+    google: ["Google", `https://www.google.com/search?q=${encodeURIComponent(q)}`],
+    github: ["GitHub", `https://github.com/search?q=${encodeURIComponent(q)}`],
+    spotify: ["Spotify", `https://open.spotify.com/search/${encodeURIComponent(q)}`],
+    netflix: ["Netflix", `https://www.netflix.com/search?q=${encodeURIComponent(q)}`],
+    reddit: ["Reddit", `https://www.reddit.com/search/?q=${encodeURIComponent(q)}`],
+  };
+  if (map[key]) {
+    return { label: map[key][0], url: map[key][1] };
+  }
+  return null;
+}
+
   const searchReq = extractSearchIntent(text);
   if (searchReq) {
+    if (!isLocalHost) {
+      const target = buildClientSearchUrl(searchReq.query, searchReq.site);
+      if (!target) {
+        appendMessage("error", `Search is not supported for '${searchReq.site}'.`);
+        return;
+      }
+      window.open(target.url, "_blank", "noopener");
+      const msg = `Searching ${target.label} for ${searchReq.query}.`;
+      appendMessage("assistant", msg);
+      speakReply(msg);
+      return;
+    }
     isBusy = true;
     try {
       const res = await fetch("/search", {
@@ -1076,6 +1117,21 @@ chatForm.addEventListener("submit", async (event) => {
 
   const launchTarget = extractLaunchTarget(text);
   if (launchTarget) {
+    if (!isLocalHost) {
+      const rawKey = launchTarget.toLowerCase().replace(/\s+/g, " ").trim();
+      const siteKey = SITE_URLS[rawKey] ? rawKey : rawKey.replace(/\s+/g, "");
+      if (SITE_URLS[siteKey]) {
+        window.open(SITE_URLS[siteKey], "_blank", "noopener");
+        const msg = `Opening ${launchTarget}.`;
+        appendMessage("assistant", msg);
+        speakReply(msg);
+      } else {
+        const msg = `Desktop apps like '${launchTarget}' can only be launched when running Maya locally on Windows.`;
+        appendMessage("assistant", msg);
+        speakReply(msg);
+      }
+      return;
+    }
     isBusy = true;
     try {
       const res = await fetch("/launch", {

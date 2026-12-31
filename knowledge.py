@@ -82,17 +82,24 @@ def ingest_document(filename: str, data: bytes) -> tuple[str, int]:
         raise ValueError("File exceeds the 10 MB limit.")
 
     pages = extract_pages(safe_name, data)
-    chunk_rows: list[tuple[int, str, str | None]] = []
+    raw_chunks: list[tuple[int, str]] = []
     for page_num, page_text in pages:
         for chunk in chunk_text(page_text):
-            vec = llm.embed(chunk)
-            emb_json = json.dumps(vec) if vec is not None else None
-            chunk_rows.append((page_num, chunk, emb_json))
+            raw_chunks.append((page_num, chunk))
 
-    if not chunk_rows:
+    if not raw_chunks:
         raise ValueError(
             "No readable text found in file (scanned image PDFs are not supported)."
         )
+
+    vectors = llm.embed_batch([c for _, c in raw_chunks[:50]])
+    if len(vectors) < len(raw_chunks):
+        vectors.extend([None] * (len(raw_chunks) - len(vectors)))
+
+    chunk_rows = [
+        (page_num, chunk, json.dumps(vec) if vec is not None else None)
+        for (page_num, chunk), vec in zip(raw_chunks, vectors)
+    ]
 
     count = db.replace_document_chunks(safe_name, chunk_rows)
     return safe_name, count

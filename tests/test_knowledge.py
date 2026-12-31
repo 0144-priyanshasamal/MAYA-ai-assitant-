@@ -134,6 +134,11 @@ def test_embedding_search_ranks_by_cosine_similarity(monkeypatch):
         return [0.0, 1.0]
 
     monkeypatch.setattr(knowledge.llm, "embed", fake_embed)
+    monkeypatch.setattr(
+        knowledge.llm,
+        "embed_batch",
+        lambda texts: [fake_embed(t) for t in texts],
+    )
 
     client.post(
         "/upload",

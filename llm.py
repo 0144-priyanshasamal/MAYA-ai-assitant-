@@ -66,8 +66,10 @@ def ask(messages: list[dict[str, str]], timeout: float = 30.0) -> str:
     return content.strip()
 
 
-def embed(text: str, timeout: float = 15.0) -> list[float] | None:
-    """Return an embedding vector from {LLM_BASE_URL}/embeddings, or None if unavailable."""
+def embed_batch(texts: list[str], timeout: float = 15.0) -> list[list[float] | None]:
+    """Return embedding vectors for a batch of texts in one HTTP call."""
+    if not texts:
+        return []
     base_url = os.getenv("LLM_BASE_URL", "").strip()
     api_key = os.getenv("LLM_API_KEY", "").strip()
     embed_model = os.getenv("LLM_EMBED_MODEL", "").strip()
@@ -79,26 +81,31 @@ def embed(text: str, timeout: float = 15.0) -> list[float] | None:
         )
 
     if not base_url or not api_key or api_key == "your-api-key-here":
-        return None
+        return [None] * len(texts)
 
     url = f"{base_url.rstrip('/')}/embeddings"
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    payload = {"model": embed_model, "input": text}
+    payload = {"model": embed_model, "input": texts}
 
     try:
         response = requests.post(url, headers=headers, json=payload, timeout=timeout)
         if response.status_code >= 400:
-            return None
+            return [None] * len(texts)
         data = response.json()
-        vec = data["data"][0]["embedding"]
-        if isinstance(vec, list) and vec:
-            return [float(x) for x in vec]
+        items = data.get("data", [])
+        if len(items) == len(texts):
+            return [[float(x) for x in item["embedding"]] for item in items]
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
-        return None
-    return None
+        pass
+    return [None] * len(texts)
+
+
+def embed(text: str, timeout: float = 15.0) -> list[float] | None:
+    """Return an embedding vector from {LLM_BASE_URL}/embeddings, or None if unavailable."""
+    return embed_batch([text], timeout=timeout)[0]
 
 
 def ask_vision(

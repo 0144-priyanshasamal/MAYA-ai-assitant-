@@ -1437,17 +1437,6 @@ document.addEventListener("visibilitychange", () => {
     }
     return;
   }
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    if (recognition && isListening) {
-      try {
-        recognition.stop();
-      } catch (_err) {
-        // Ignore stop errors
-      }
-    }
-    return;
-  }
   if (handsFreeActive && !isListening && !isBusy && !isSpeakingNow()) {
     startListening();
   }

@@ -75,9 +75,16 @@ def get_location(timeout: float = 8.0) -> dict:
     raise LiveInfoError(last_err)
 
 
-def get_weather(city: str | None = None, timeout: float = 10.0) -> str:
-    """Fetch live weather for a given city or the user's current IP location."""
-    if city and city.strip():
+def get_weather(
+    city: str | None = None,
+    lat: float | None = None,
+    lon: float | None = None,
+    timeout: float = 10.0,
+) -> str:
+    """Fetch live weather for explicit coordinates, a city name, or IP location."""
+    if lat is not None and lon is not None:
+        label = (city or "").strip() or "your location"
+    elif city and city.strip():
         clean_city = city.strip()
         try:
             geo_res = requests.get(

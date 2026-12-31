@@ -1357,13 +1357,76 @@ function openUrlSafely(url, label, successMsg) {
   const isLoc = /\b(where\s+am\s+i|my\s+(current\s+)?location)\b/i.test(text);
   const newsMatch = text.match(/\b(?:latest\s+|live\s+|top\s+)?news(?:\s+(?:about|on)\s+([a-zA-Z0-9\s]+))?/i);
 
+let visitorGeoCache = null;
+
+async function getVisitorLocation() {
+  if (visitorGeoCache) return visitorGeoCache;
+
+  // 1. Try browser geolocation (exact device location if permitted)
+  if ("geolocation" in navigator) {
+    try {
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 3000 })
+      );
+      visitorGeoCache = {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        city: "",
+      };
+      // Enrich city name from browser IP without blocking on failure
+      try {
+        const ipRes = await fetch("https://ipwho.is/");
+        const ipData = await ipRes.json();
+        if (ipData && ipData.city) visitorGeoCache.city = ipData.city;
+      } catch (_e) {}
+      return visitorGeoCache;
+    } catch (_err) {
+      // Fall through to browser-side IP lookup
+    }
+  }
+
+  // 2. Browser-side IP lookup (uses visitor's IP, not Render's Oregon server IP)
+  try {
+    const res = await fetch("https://ipwho.is/");
+    const data = await res.json();
+    if (data && data.latitude != null && data.longitude != null) {
+      visitorGeoCache = {
+        lat: data.latitude,
+        lon: data.longitude,
+        city: data.city || "",
+        region: data.region || "",
+        country: data.country || "",
+      };
+      return visitorGeoCache;
+    }
+  } catch (_err) {}
+  return null;
+}
+
   if (weatherMatch || isLoc || newsMatch) {
     isBusy = true;
     try {
       let url = "/location";
       if (weatherMatch) {
         const city = (weatherMatch[1] || "").trim();
-        url = city ? `/weather?city=${encodeURIComponent(city)}` : "/weather";
+        if (city) {
+          url = `/weather?city=${encodeURIComponent(city)}`;
+        } else {
+          const geo = await getVisitorLocation();
+          url = geo
+            ? `/weather?lat=${encodeURIComponent(geo.lat)}&lon=${encodeURIComponent(geo.lon)}&city=${encodeURIComponent(geo.city || "")}`
+            : "/weather";
+        }
+      } else if (isLoc) {
+        const geo = await getVisitorLocation();
+        if (geo && (geo.city || geo.country)) {
+          const parts = [geo.city, geo.region, geo.country].filter(Boolean);
+          const reply = `You are currently in ${parts.join(", ")}.`;
+          appendMessage("assistant", reply);
+          isBusy = false;
+          speakReply(reply);
+          return;
+        }
       } else if (newsMatch) {
         const topic = (newsMatch[1] || "").trim();
         url = topic ? `/news?topic=${encodeURIComponent(topic)}` : "/news";

@@ -394,9 +394,9 @@ def draft_email(req: EmailDraftRequest):
 
 
 @app.get("/weather")
-def weather(city: str | None = None):
+def weather(city: str | None = None, lat: float | None = None, lon: float | None = None):
     try:
-        reply = live_info.get_weather(city=city)
+        reply = live_info.get_weather(city=city, lat=lat, lon=lon)
     except live_info.LiveInfoError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"reply": reply}

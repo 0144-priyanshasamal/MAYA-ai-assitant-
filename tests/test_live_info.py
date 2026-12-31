@@ -107,3 +107,7 @@ def test_weather_falls_back_to_wttr_on_429(monkeypatch):
     assert res.status_code == 200
     assert "21°C" in res.json()["reply"]
     assert "sunny" in res.json()["reply"]
+
+    coord_res = client.get("/weather?lat=20.29&lon=85.82&city=Bhubaneswar")
+    assert coord_res.status_code == 200
+    assert "Bhubaneswar" in coord_res.json()["reply"]

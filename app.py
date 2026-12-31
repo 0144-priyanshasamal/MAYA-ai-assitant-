@@ -44,7 +44,7 @@ async def lifespan(_app: FastAPI):
     db.init_db()
     if (
         not os.getenv("PYTEST_CURRENT_TEST")
-        and os.getenv("ENABLE_VOICE_DAEMON", "true").lower() == "true"
+        and os.getenv("ENABLE_VOICE_DAEMON", "false").lower() == "true"
     ):
         try:
             import voice_daemon

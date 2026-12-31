@@ -93,7 +93,7 @@ def route_command(command: str, base_url: str = BASE_URL) -> str:
     """Route a wake-word command to Dorota's local FastAPI server."""
     clean = command.strip()
     if not clean:
-        return "Yes, Ma'am?"
+        return "Yes? How can I help?"
 
     open_match = _OPEN_RE.match(clean)
     if open_match:
@@ -283,11 +283,11 @@ def main() -> None:
                 print(f"[You] {transcript}")
                 if cmd == "":
                     awake_until = time.monotonic() + 12.0
-                    speak(tts, "Yes, Ma'am?")
+                    speak(tts, "Yes? How can I help?")
                     continue
 
                 if re.match(r"^(stop\s+daemon|exit\s+daemon|quit\s+daemon)$", cmd, re.I):
-                    speak(tts, "Global listener shutting down, Ma'am.")
+                    speak(tts, "Global listener shutting down.")
                     break
 
                 try:

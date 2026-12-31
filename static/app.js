@@ -167,7 +167,7 @@ if (SpeechRecognitionAPI) {
       }
       const command = wakeMatch[1].trim();
       if (!command) {
-        const ack = "Yes, Ma'am?";
+        const ack = "Yes? How can I help?";
         appendMessage("assistant", ack);
         speakReply(ack);
         return;
@@ -355,7 +355,7 @@ async function startClapWake() {
           clapCooldownUntil = now + 3000;
           lastClapTime = 0;
           setHandsFree(true);
-          const greeting = "Welcome back, Ma'am. Maya is online. How may I assist you?";
+          const greeting = "Maya is online. How can I help?";
           appendMessage("assistant", greeting);
           speakReply(greeting, () => startListening());
         } else {
@@ -446,7 +446,6 @@ async function runVisionScan(promptText) {
     isBusy = false;
     speakReply(data.reply);
     await loadState();
-startClapWake();
     visionStatus.textContent = "Scan complete.";
   } catch (err) {
     visionStatus.textContent = `Error: ${err.message}`;
@@ -646,7 +645,6 @@ function renderTasks(tasks) {
           throw new Error(data.detail || "Could not update task");
         }
         await loadState();
-startClapWake();
       } catch (err) {
         appendMessage("error", `Error: ${err.message}`);
       }
@@ -673,7 +671,6 @@ startClapWake();
           throw new Error(data.detail || "Could not delete task");
         }
         await loadState();
-startClapWake();
       } catch (err) {
         appendMessage("error", `Error: ${err.message}`);
       }
@@ -714,7 +711,6 @@ function renderMemories(memories) {
           throw new Error(data.detail || "Could not delete memory");
         }
         await loadState();
-startClapWake();
       } catch (err) {
         appendMessage("error", `Error: ${err.message}`);
       }
@@ -757,7 +753,6 @@ function renderDocuments(documents) {
           throw new Error(data.detail || "Could not delete document");
         }
         await loadState();
-startClapWake();
       } catch (err) {
         appendMessage("error", `Error: ${err.message}`);
       }
@@ -809,7 +804,6 @@ approveTasksBtn.addEventListener("click", async () => {
     }
     renderProposals([]);
     await loadState();
-startClapWake();
   } catch (err) {
     appendMessage("error", `Error: ${err.message}`);
   } finally {
@@ -839,7 +833,6 @@ uploadForm.addEventListener("submit", async (event) => {
     uploadStatus.textContent = `Uploaded ${data.doc} (${data.chunks} chunks).`;
     fileInput.value = "";
     await loadState();
-startClapWake();
   } catch (err) {
     uploadStatus.textContent = `Error: ${err.message}`;
   } finally {
@@ -1298,7 +1291,6 @@ function openUrlSafely(url, label, successMsg) {
     isBusy = false;
     speakReply(data.reply);
     await loadState();
-startClapWake();
     if (data.proposed_tasks && data.proposed_tasks.length > 0) {
       renderProposals(data.proposed_tasks);
     }
@@ -1380,4 +1372,3 @@ setInterval(() => {
 }, 1000);
 
 loadState();
-startClapWake();

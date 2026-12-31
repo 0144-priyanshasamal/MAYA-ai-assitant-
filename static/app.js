@@ -1040,6 +1040,32 @@ function buildClientSearchUrl(query, site) {
   return null;
 }
 
+function appendLinkMessage(label, url) {
+  const div = document.createElement("div");
+  div.className = "msg msg-assistant";
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = `Open ${label}`;
+  a.style.color = "#00e5ff";
+  div.appendChild(a);
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function openUrlSafely(url, label, successMsg) {
+  const win = window.open(url, "_blank", "noopener");
+  if (win) {
+    appendMessage("assistant", successMsg);
+    speakReply(successMsg);
+  } else {
+    appendMessage("assistant", `${successMsg} (Popup blocked—click below or allow popups for this site.)`);
+    appendLinkMessage(label, url);
+    speakReply("Popup was blocked by your browser. Click the link in chat or allow popups.");
+  }
+}
+
   const searchReq = extractSearchIntent(text);
   if (searchReq) {
     if (!isLocalHost) {
@@ -1048,10 +1074,7 @@ function buildClientSearchUrl(query, site) {
         appendMessage("error", `Search is not supported for '${searchReq.site}'.`);
         return;
       }
-      window.open(target.url, "_blank", "noopener");
-      const msg = `Searching ${target.label} for ${searchReq.query}.`;
-      appendMessage("assistant", msg);
-      speakReply(msg);
+      openUrlSafely(target.url, target.label, `Searching ${target.label} for ${searchReq.query}.`);
       return;
     }
     isBusy = true;
@@ -1121,10 +1144,7 @@ function buildClientSearchUrl(query, site) {
       const rawKey = launchTarget.toLowerCase().replace(/\s+/g, " ").trim();
       const siteKey = SITE_URLS[rawKey] ? rawKey : rawKey.replace(/\s+/g, "");
       if (SITE_URLS[siteKey]) {
-        window.open(SITE_URLS[siteKey], "_blank", "noopener");
-        const msg = `Opening ${launchTarget}.`;
-        appendMessage("assistant", msg);
-        speakReply(msg);
+        openUrlSafely(SITE_URLS[siteKey], launchTarget, `Opening ${launchTarget}.`);
       } else {
         const msg = `Desktop apps like '${launchTarget}' can only be launched when running Maya locally on Windows.`;
         appendMessage("assistant", msg);
@@ -1163,6 +1183,12 @@ function buildClientSearchUrl(query, site) {
 
   const closeTarget = extractCloseTarget(text);
   if (closeTarget) {
+    if (!isLocalHost) {
+      const msg = "Closing external tabs/apps is only available when running Maya locally on Windows.";
+      appendMessage("assistant", msg);
+      speakReply(msg);
+      return;
+    }
     isBusy = true;
     try {
       const res = await fetch("/close", {

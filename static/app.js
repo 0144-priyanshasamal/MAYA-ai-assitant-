@@ -1124,7 +1124,7 @@ chatForm.addEventListener("submit", async (event) => {
     return;
   }
 
-const isLocalHost = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+const isLocalHost = ["127.0.0.1", "localhost", "0.0.0.0", "[::1]"].includes(window.location.hostname);
 
 function buildClientSearchUrl(query, site) {
   const q = query.trim();

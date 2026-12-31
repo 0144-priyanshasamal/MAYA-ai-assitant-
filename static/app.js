@@ -1437,12 +1437,18 @@ document.addEventListener("visibilitychange", () => {
     }
     return;
   }
-  if (
-    handsFreeActive &&
-    !isListening &&
-    !isBusy &&
-    !(window.speechSynthesis && window.speechSynthesis.speaking)
-  ) {
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (recognition && isListening) {
+      try {
+        recognition.stop();
+      } catch (_err) {
+        // Ignore stop errors
+      }
+    }
+    return;
+  }
+  if (handsFreeActive && !isListening && !isBusy && !isSpeakingNow()) {
     startListening();
   }
 });
@@ -1454,10 +1460,11 @@ setInterval(() => {
     !isListening &&
     !isBusy &&
     !document.hidden &&
-    !(window.speechSynthesis && window.speechSynthesis.speaking)
+    !isSpeakingNow()
   ) {
     startListening();
   }
 }, 1000);
 
 loadState();
+startClapWake();

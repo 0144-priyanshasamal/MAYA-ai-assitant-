@@ -5,3 +5,5 @@ pypdf
 python-multipart
 python-dotenv
 edge-tts
+fpdf2
+pillow

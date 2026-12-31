@@ -36,7 +36,8 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
                 due TEXT NOT NULL,
-                done INTEGER NOT NULL DEFAULT 0
+                done INTEGER NOT NULL DEFAULT 0,
+                remind_at TEXT NOT NULL DEFAULT ''
             );
             CREATE TABLE IF NOT EXISTS chunks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,6 +54,12 @@ def init_db() -> None:
         }
         if "embedding" not in cols:
             conn.execute("ALTER TABLE chunks ADD COLUMN embedding TEXT")
+        task_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(tasks)").fetchall()
+        }
+        if "remind_at" not in task_cols:
+            conn.execute("ALTER TABLE tasks ADD COLUMN remind_at TEXT NOT NULL DEFAULT ''")
 
 
 def add_message(role: str, text: str) -> int:
@@ -113,7 +120,7 @@ def get_all_memories() -> list[dict]:
 def get_all_tasks() -> list[dict]:
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT id, title, due, done FROM tasks ORDER BY id ASC"
+            "SELECT id, title, due, done, remind_at FROM tasks ORDER BY id ASC"
         ).fetchall()
     return [
         {
@@ -121,25 +128,26 @@ def get_all_tasks() -> list[dict]:
             "title": row["title"],
             "due": row["due"],
             "done": bool(row["done"]),
+            "remind_at": row["remind_at"] or "",
         }
         for row in rows
     ]
 
 
-def add_task(title: str, due: str) -> dict:
+def add_task(title: str, due: str, remind_at: str = "") -> dict:
     with get_connection() as conn:
         cursor = conn.execute(
-            "INSERT INTO tasks (title, due, done) VALUES (?, ?, 0)",
-            (title, due),
+            "INSERT INTO tasks (title, due, done, remind_at) VALUES (?, ?, 0, ?)",
+            (title, due, remind_at),
         )
         task_id = int(cursor.lastrowid)
-    return {"id": task_id, "title": title, "due": due, "done": False}
+    return {"id": task_id, "title": title, "due": due, "done": False, "remind_at": remind_at}
 
 
 def toggle_task(task_id: int) -> dict | None:
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT id, title, due, done FROM tasks WHERE id = ?",
+            "SELECT id, title, due, done, remind_at FROM tasks WHERE id = ?",
             (task_id,),
         ).fetchone()
         if row is None:
@@ -151,6 +159,7 @@ def toggle_task(task_id: int) -> dict | None:
         "title": row["title"],
         "due": row["due"],
         "done": bool(new_done),
+        "remind_at": row["remind_at"] or "",
     }
 
 

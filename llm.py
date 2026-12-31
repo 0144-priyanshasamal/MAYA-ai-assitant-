@@ -220,9 +220,14 @@ def parse_model_json(raw: str) -> dict | None:
             return None
         title = item.get("title")
         due = item.get("due")
-        if not isinstance(title, str) or not isinstance(due, str):
+        remind_at = item.get("remind_at", "")
+        if not isinstance(title, str) or not isinstance(due, str) or not isinstance(remind_at, str):
             return None
-        clean_tasks.append({"title": title.strip(), "due": due.strip()})
+        clean_tasks.append({
+            "title": title.strip(),
+            "due": due.strip(),
+            "remind_at": remind_at.strip(),
+        })
 
     return {
         "reply": reply.strip(),

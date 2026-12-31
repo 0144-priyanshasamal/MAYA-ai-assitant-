@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 import os
 
+from fpdf import FPDF
 import requests
 
 
@@ -46,6 +47,53 @@ def build_ics(tasks: list[dict], dtstamp: str | None = None) -> str:
 
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
+
+
+def _pdf_safe(text: str) -> str:
+    return text.encode("latin-1", errors="replace").decode("latin-1")
+
+
+def build_plan_pdf(
+    tasks: list[dict],
+    summary_text: str = "",
+    heading: str = "Maya - Daily Plan & Tasks",
+) -> bytes:
+    """Generate a downloadable PDF document summarizing tasks and/or a day plan."""
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, _pdf_safe(heading), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(
+        0,
+        7,
+        _pdf_safe(f"Generated on {date.today().isoformat()}"),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.ln(4)
+
+    if summary_text.strip():
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.cell(0, 8, "Plan Overview", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 11)
+        pdf.multi_cell(0, 6, _pdf_safe(summary_text.strip()))
+        pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 8, "Scheduled Tasks & Sessions", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 11)
+    if not tasks:
+        pdf.cell(0, 7, "No saved tasks yet.", new_x="LMARGIN", new_y="NEXT")
+    else:
+        for idx, t in enumerate(tasks, start=1):
+            status = "[Done]" if t.get("done") else "[Open]"
+            at_str = f" at {t['remind_at']}" if t.get("remind_at") else ""
+            line = f"{idx}. {status} {t['title']} (Due: {t['due']}{at_str})"
+            pdf.multi_cell(0, 7, _pdf_safe(line))
+
+    return bytes(pdf.output())
 
 
 def push_tasks_to_google_calendar(

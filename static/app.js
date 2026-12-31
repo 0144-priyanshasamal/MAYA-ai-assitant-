@@ -38,6 +38,8 @@ const scanBtn = document.getElementById("scan-btn");
 const screenScanBtn = document.getElementById("screen-scan-btn");
 
 let currentProposals = [];
+let cachedTasksForReminders = [];
+const firedReminders = new Set();
 let cameraStream = null;
 let cameraFacingMode = "environment";
 let screenStream = null;
@@ -534,6 +536,10 @@ async function runVisionScan(promptText) {
     appendMessage("assistant", data.reply);
     isBusy = false;
     speakReply(data.reply);
+    if (/\bpdf\b/i.test(text)) {
+      const pdfUrl = `/plan.pdf?plan_text=${encodeURIComponent(data.reply)}`;
+      appendLinkMessage("Day Plan PDF", pdfUrl);
+    }
     await loadState();
     visionStatus.textContent = "Scan complete.";
   } catch (err) {
@@ -623,6 +629,10 @@ async function runScreenScan(promptText) {
     appendMessage("assistant", data.reply);
     isBusy = false;
     speakReply(data.reply);
+    if (/\bpdf\b/i.test(text)) {
+      const pdfUrl = `/plan.pdf?plan_text=${encodeURIComponent(data.reply)}`;
+      appendLinkMessage("Day Plan PDF", pdfUrl);
+    }
     await loadState();
     visionStatus.textContent = "Screen scan complete.";
   } catch (err) {
@@ -664,7 +674,11 @@ function appendMessage(role, text) {
 }
 
 function renderProposals(proposals) {
-  currentProposals = proposals.map((t) => ({ title: t.title, due: t.due }));
+  currentProposals = proposals.map((t) => ({
+    title: t.title,
+    due: t.due,
+    remind_at: t.remind_at || "",
+  }));
   proposalList.innerHTML = "";
   if (currentProposals.length === 0) {
     proposalsBox.classList.add("hidden");
@@ -690,6 +704,14 @@ function renderProposals(proposals) {
       currentProposals[index].due = dueInput.value;
     });
 
+    const timeInput = document.createElement("input");
+    timeInput.type = "time";
+    timeInput.value = task.remind_at;
+    timeInput.title = "Optional reminder time (HH:MM)";
+    timeInput.addEventListener("input", () => {
+      currentProposals[index].remind_at = timeInput.value;
+    });
+
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = "btn-delete";
@@ -701,6 +723,7 @@ function renderProposals(proposals) {
 
     li.appendChild(titleInput);
     li.appendChild(dueInput);
+    li.appendChild(timeInput);
     li.appendChild(removeBtn);
     proposalList.appendChild(li);
   });
@@ -740,7 +763,8 @@ function renderTasks(tasks) {
     });
 
     const span = document.createElement("span");
-    span.textContent = `${task.title} (${task.due})`;
+    const timeTag = task.remind_at ? ` @ ${task.remind_at}` : "";
+    span.textContent = `${task.title} (${task.due}${timeTag})`;
     if (task.done) {
       span.className = "task-done";
     }
@@ -867,6 +891,7 @@ async function loadState() {
     const memories = data.memories || [];
     const docs = data.documents || [];
     const tasks = data.tasks || [];
+    cachedTasksForReminders = tasks;
     renderMemories(memories);
     renderDocuments(docs);
     renderTasks(tasks);
@@ -1379,6 +1404,10 @@ function openUrlSafely(url, label, successMsg) {
     appendMessage("assistant", data.reply);
     isBusy = false;
     speakReply(data.reply);
+    if (/\bpdf\b/i.test(text)) {
+      const pdfUrl = `/plan.pdf?plan_text=${encodeURIComponent(data.reply)}`;
+      appendLinkMessage("Day Plan PDF", pdfUrl);
+    }
     await loadState();
     if (data.proposed_tasks && data.proposed_tasks.length > 0) {
       renderProposals(data.proposed_tasks);
@@ -1454,6 +1483,30 @@ setInterval(() => {
     startListening();
   }
 }, 1000);
+
+// Timed session reminder checker (speaks aloud + browser notification at HH:MM)
+setInterval(() => {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const todayStr = `${yyyy}-${mm}-${dd}`;
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  for (const task of cachedTasksForReminders) {
+    if (task.done || !task.remind_at) continue;
+    const key = `${task.id}-${todayStr}-${task.remind_at}`;
+    if (task.due === todayStr && task.remind_at === hhmm && !firedReminders.has(key)) {
+      firedReminders.add(key);
+      const alertMsg = `Session reminder: it is time for ${task.title}.`;
+      appendMessage("assistant", alertMsg);
+      speakReply(alertMsg);
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Maya Session Reminder", { body: task.title });
+      }
+    }
+  }
+}, 15000);
 
 loadState();
 startClapWake();

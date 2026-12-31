@@ -22,7 +22,15 @@ def test_validate_task_rejects_empty_invalid_and_past():
     assert planner.validate_task("  Study BCNF  ", "2026-12-30", today=today) == (
         "Study BCNF",
         "2026-12-30",
+        "",
     )
+    assert planner.validate_task("Focus session", "2026-12-30", today=today, remind_at="16:30") == (
+        "Focus session",
+        "2026-12-30",
+        "16:30",
+    )
+    with pytest.raises(ValueError, match="Invalid reminder time"):
+        planner.validate_task("Focus", "2026-12-30", today=today, remind_at="25:99")
 
     with pytest.raises(ValueError, match="empty"):
         planner.validate_task("   ", "2026-12-31", today=today)
@@ -56,7 +64,7 @@ def test_proposed_tasks_not_saved_until_approved(monkeypatch):
     assert res.status_code == 200
     assert f"Today's date: {date.today().isoformat()}" in captured["system"]
     assert res.json()["proposed_tasks"] == [
-        {"title": "Review Normalization", "due": tomorrow}
+        {"title": "Review Normalization", "due": tomorrow, "remind_at": ""}
     ]
     # Nothing saved yet!
     assert db.get_all_tasks() == []

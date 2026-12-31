@@ -11,3 +11,4 @@ pyaudio
 pyttsx3
 pillow
 edge-tts
+fpdf2

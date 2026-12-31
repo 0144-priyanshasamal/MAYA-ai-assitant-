@@ -83,3 +83,11 @@ def test_google_calendar_sync_pushes_only_open_tasks(monkeypatch):
         "start": {"date": "2026-12-31"},
         "end": {"date": "2027-01-01"},
     }
+
+
+def test_plan_pdf_endpoint():
+    db.add_task("Deep Work Session", "2026-12-31", remind_at="16:30")
+    res = client.get("/plan.pdf?plan_text=Focus%20on%20backend%20project")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert res.content.startswith(b"%PDF")

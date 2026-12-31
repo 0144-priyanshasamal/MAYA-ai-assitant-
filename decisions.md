@@ -279,3 +279,13 @@ Chosen: GitHub Actions workflow on `ubuntu-latest` installing `requirements-web.
 Why: Guarantees all 58 tests pass on Linux before/alongside Render deployment with zero manual effort.
 Why the others were rejected: Manual-only testing risks pushing regressions after future edits.
 Cost of this choice / when to revisit: Free for public GitHub repos; add `portaudio19-dev` only if hardware-mic integration tests are added later.
+
+## D-29: Timed voice session reminders and downloadable PDF day plans
+Date: 2026-12-31
+Status: Accepted
+Problem: User wants Maya to call out session reminders at a scheduled time and generate a downloadable PDF when planning a day.
+Options considered: Paid Twilio phone-call API vs. browser `HH:MM` voice + Notification scheduler (`remind_at` column in `tasks`), and `fpdf2` (`GET /plan.pdf`) for pure-Python PDF generation.
+Chosen: Optional `remind_at` (`HH:MM`) on tasks with a 15-second HUD voice/notification checker, plus `GET /plan.pdf` using `fpdf2`.
+Why: Zero extra paid APIs, works across Windows and Render Linux, and keeps human-in-the-loop approval before saving tasks.
+Why the others were rejected: Twilio voice calls require paid phone numbers and billing.
+Cost of this choice / when to revisit: Voice reminders require the HUD browser tab to be open; revisit with web push or Twilio only if off-browser phone calls are needed.

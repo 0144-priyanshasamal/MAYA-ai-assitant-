@@ -17,7 +17,6 @@ const voiceBtn = document.getElementById("voice-btn");
 const voiceNote = document.getElementById("voice-note");
 const ttsToggle = document.getElementById("tts-toggle");
 const ttsLabel = document.getElementById("tts-label");
-const voiceSelect = document.getElementById("voice-select");
 const gcalSyncBtn = document.getElementById("gcal-sync-btn");
 const syncStatus = document.getElementById("sync-status");
 const hudClock = document.getElementById("hud-clock");
@@ -77,39 +76,39 @@ let speechInterrupted = false;
 let bargeInFrames = 0;
 let recognition = null;
 
-function populateVoices() {
-  if (!("speechSynthesis" in window)) return;
+let signatureVoice = null;
+
+function pickSignatureVoice() {
+  if (!("speechSynthesis" in window)) return null;
   const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return;
+  if (!voices.length) return null;
 
-  const previous = voiceSelect.value;
-  voiceSelect.innerHTML = "";
-  const femaleHint = /(zira|female|samantha|victoria|karen|hazel|susan|aria|jenny|sonia|natasha|libby|emma)/i;
+  // Prefer articulate British English female voices (closest built-in character)
+  const preferredOrder = [
+    (v) => /google uk english female/i.test(v.name),
+    (v) => /sonia|libby|hazel|kate|serena|martha/i.test(v.name) && /en-gb/i.test(v.lang),
+    (v) => /en-gb/i.test(v.lang) && /female/i.test(v.name),
+    (v) => /en-gb/i.test(v.lang),
+    (v) => v.lang.startsWith("en") && /(zira|aria|jenny|samantha|victoria|female)/i.test(v.name),
+    (v) => v.lang.startsWith("en"),
+  ];
 
-  let preferredIndex = 0;
-  voices.forEach((voice, idx) => {
-    const opt = document.createElement("option");
-    opt.value = voice.name;
-    opt.textContent = `${voice.name} (${voice.lang})`;
-    voiceSelect.appendChild(opt);
-    if (preferredIndex === 0 && voice.lang.startsWith("en") && femaleHint.test(voice.name)) {
-      preferredIndex = idx;
+  for (const matcher of preferredOrder) {
+    const found = voices.find(matcher);
+    if (found) {
+      signatureVoice = found;
+      return found;
     }
-  });
-
-  if (previous && voices.some((v) => v.name === previous)) {
-    voiceSelect.value = previous;
-  } else if (voices[preferredIndex]) {
-    voiceSelect.value = voices[preferredIndex].name;
   }
+  signatureVoice = voices[0];
+  return signatureVoice;
 }
 
 if ("speechSynthesis" in window) {
-  populateVoices();
-  window.speechSynthesis.onvoiceschanged = populateVoices;
+  pickSignatureVoice();
+  window.speechSynthesis.onvoiceschanged = pickSignatureVoice;
 } else {
   ttsLabel.classList.add("hidden");
-  voiceSelect.classList.add("hidden");
 }
 
 function setHandsFree(enabled) {
@@ -260,8 +259,7 @@ function speakReply(text, onEnd) {
   speechInterrupted = true;
   window.speechSynthesis.cancel();
   const chunks = splitSpeechChunks(text);
-  const voices = window.speechSynthesis.getVoices();
-  const chosen = voices.find((v) => v.name === voiceSelect.value);
+  const chosen = signatureVoice || pickSignatureVoice();
 
   speechInterrupted = false;
   dorotaCore.classList.add("active");
@@ -290,6 +288,8 @@ function speakReply(text, onEnd) {
     if (chosen) {
       utterance.voice = chosen;
     }
+    utterance.pitch = 1.05;
+    utterance.rate = 0.98;
     utterance.onend = speakNext;
     utterance.onerror = () => {
       dorotaCore.classList.remove("active");

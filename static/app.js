@@ -29,6 +29,7 @@ const statMems = document.getElementById("stat-mems");
 const clapBtn = document.getElementById("clap-btn");
 const alwaysListenBtn = document.getElementById("always-listen-btn");
 const emailBtn = document.getElementById("email-btn");
+const camFlipBtn = document.getElementById("cam-flip-btn");
 const camToggleBtn = document.getElementById("cam-toggle-btn");
 const visionVideo = document.getElementById("vision-video");
 const visionCanvas = document.getElementById("vision-canvas");
@@ -39,6 +40,7 @@ const screenScanBtn = document.getElementById("screen-scan-btn");
 
 let currentProposals = [];
 let cameraStream = null;
+let cameraFacingMode = "environment";
 let screenStream = null;
 let screenVideo = null;
 let clapStream = null;
@@ -399,7 +401,9 @@ clapBtn.addEventListener("click", async () => {
 async function ensureCameraStarted() {
   if (cameraStream) return true;
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: cameraFacingMode } },
+    });
     visionVideo.srcObject = cameraStream;
     visionVideo.classList.remove("hidden");
     scanBtn.disabled = false;
@@ -416,6 +420,16 @@ async function ensureCameraStarted() {
     return false;
   }
 }
+
+camFlipBtn.addEventListener("click", async () => {
+  cameraFacingMode = cameraFacingMode === "environment" ? "user" : "environment";
+  camFlipBtn.textContent = cameraFacingMode === "environment" ? "Back Cam" : "Front Cam";
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((t) => t.stop());
+    cameraStream = null;
+    await ensureCameraStarted();
+  }
+});
 
 async function runVisionScan(promptText) {
   const ready = await ensureCameraStarted();

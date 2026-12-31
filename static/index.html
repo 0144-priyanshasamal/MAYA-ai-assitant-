@@ -6,8 +6,8 @@
   <title>MAYA // Personal AI HUD</title>
   <link rel="manifest" href="/static/manifest.json" />
   <meta name="theme-color" content="#00e5ff" />
-  <link rel="stylesheet" href="/static/style.css?v=41" />
-  <script src="/static/app.js?v=41" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=42" />
+  <script src="/static/app.js?v=42" defer></script>
 </head>
 <body>
   <main class="hud-shell">
@@ -81,7 +81,10 @@
         <section class="panel-box hud-panel">
           <div class="panel-header">
             <h2>Vision Scanner</h2>
-            <button id="cam-toggle-btn" class="btn-hud" type="button">Start Camera</button>
+            <div class="task-actions">
+              <button id="cam-flip-btn" class="btn-hud" type="button">Back Cam</button>
+              <button id="cam-toggle-btn" class="btn-hud" type="button">Start Camera</button>
+            </div>
           </div>
           <div class="vision-stage">
             <video id="vision-video" autoplay playsinline muted class="hidden"></video>

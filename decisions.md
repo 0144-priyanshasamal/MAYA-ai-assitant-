@@ -269,3 +269,13 @@ Chosen: `POST /tts` using `edge-tts` (`en-GB-SoniaNeural` default) played as a s
 Why: Consistent, natural British female voice across desktop, Render, and mobile phones with zero extra API keys.
 Why the others were rejected: Paid TTS APIs add billing/rate-limit risk for a public portfolio demo.
 Cost of this choice / when to revisit: Adds ~300ms TTS synthesis latency per reply; falls back to browser TTS automatically if offline.
+
+## D-28: CI/CD — GitHub Actions pytest workflow alongside Render auto-deploy
+Date: 2026-12-31
+Status: Accepted
+Problem: Render provides Continuous Deployment on push, but there is no automated test gate verifying every commit on a clean Linux environment.
+Options considered: Manual local pytest only vs. GitHub Actions CI (`.github/workflows/ci.yml`) running `pytest -v` on every push/PR to `main`.
+Chosen: GitHub Actions workflow on `ubuntu-latest` installing `requirements-web.txt` + test dependencies (excluding `pyaudio`, which requires native PortAudio headers and is not used in mocked tests).
+Why: Guarantees all 58 tests pass on Linux before/alongside Render deployment with zero manual effort.
+Why the others were rejected: Manual-only testing risks pushing regressions after future edits.
+Cost of this choice / when to revisit: Free for public GitHub repos; add `portaudio19-dev` only if hardware-mic integration tests are added later.

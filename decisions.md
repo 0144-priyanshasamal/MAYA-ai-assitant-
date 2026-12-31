@@ -259,3 +259,13 @@ Chosen: Safe URL-encoded search templates in `launcher.py` and draft-only email 
 Why: Opens results directly in the user's logged-in browser in one step with zero brittle DOM selectors, and preserves the v1 safety rule against sending emails automatically.
 Why the others were rejected: Playwright adds heavy browser binaries and breaks when site layouts change.
 Cost of this choice / when to revisit: Email drafts are displayed/spoken for review rather than sent via SMTP; revisit only if explicit send-with-approval is requested later.
+
+## D-27: Neural TTS — Server-side edge-tts (en-GB-SoniaNeural) with browser fallback
+Date: 2026-12-31
+Status: Accepted
+Problem: Browser `speechSynthesis` varies across devices/phones, sounds robotic, and suffers from Chrome's 15-second cutoff and mid-sentence clipping after `cancel()`.
+Options considered: Paid ElevenLabs API vs. free `edge-tts` (`en-GB-SoniaNeural`) streamed as `audio/mpeg` from `POST /tts` with browser fallback.
+Chosen: `POST /tts` using `edge-tts` (`en-GB-SoniaNeural` default) played as a single HTML5 `<audio>` stream with a generation counter (`speechGeneration`) to prevent overlapping or clipped replies.
+Why: Consistent, natural British female voice across desktop, Render, and mobile phones with zero extra API keys.
+Why the others were rejected: Paid TTS APIs add billing/rate-limit risk for a public portfolio demo.
+Cost of this choice / when to revisit: Adds ~300ms TTS synthesis latency per reply; falls back to browser TTS automatically if offline.

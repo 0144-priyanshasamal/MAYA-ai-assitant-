@@ -73,6 +73,10 @@ let isListening = false;
 let isBusy = false;
 let handsFreeActive = false;
 let speechInterrupted = false;
+let speechGeneration = 0;
+let currentAudio = null;
+let currentAudioUrl = null;
+let activeUtterance = null;
 let bargeInFrames = 0;
 let recognition = null;
 
@@ -198,7 +202,7 @@ if (SpeechRecognitionAPI) {
     if (
       handsFreeActive &&
       !isBusy &&
-      !(window.speechSynthesis && window.speechSynthesis.speaking)
+      !isSpeakingNow()
     ) {
       setTimeout(() => {
         if (handsFreeActive && !isBusy && !isListening) {
@@ -209,13 +213,38 @@ if (SpeechRecognitionAPI) {
   });
 }
 
+function isSpeakingNow() {
+  const audioPlaying = Boolean(currentAudio && !currentAudio.paused && !currentAudio.ended);
+  const synthSpeaking = Boolean("speechSynthesis" in window && window.speechSynthesis.speaking);
+  return audioPlaying || synthSpeaking;
+}
+
+function stopAllSpeech() {
+  speechGeneration += 1;
+  speechInterrupted = true;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+  activeUtterance = null;
+  dorotaCore.classList.remove("active");
+  if (!isListening) {
+    voiceBtn.textContent = "Speak";
+  }
+}
+
 function interruptAndListen() {
   setHandsFree(true);
-  if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
-    speechInterrupted = true;
-    window.speechSynthesis.cancel();
-    dorotaCore.classList.remove("active");
-    voiceBtn.textContent = "Speak";
+  if (isSpeakingNow()) {
+    stopAllSpeech();
   }
   startListening();
 }
@@ -230,7 +259,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-function splitSpeechChunks(text, maxLen = 160) {
+function splitSpeechChunks(text, maxLen = 130) {
   const sentences = text.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s+/);
   const chunks = [];
   let current = "";
@@ -247,35 +276,26 @@ function splitSpeechChunks(text, maxLen = 160) {
   return chunks.length ? chunks : [text];
 }
 
-function speakReply(text, onEnd) {
-  if (!ttsToggle.checked || !("speechSynthesis" in window)) {
-    if (onEnd) {
-      onEnd();
-    } else if (handsFreeActive && !isBusy) {
-      startListening();
-    }
+function browserSpeakFallback(text, gen, onEnd) {
+  if (!("speechSynthesis" in window)) {
+    if (onEnd) onEnd();
     return;
   }
-  speechInterrupted = true;
-  window.speechSynthesis.cancel();
   const chunks = splitSpeechChunks(text);
   const chosen = signatureVoice || pickSignatureVoice();
-
   speechInterrupted = false;
   dorotaCore.classList.add("active");
   voiceBtn.textContent = "Interrupt";
 
   let idx = 0;
   function speakNext() {
-    if (speechInterrupted) {
-      speechInterrupted = false;
+    if (speechInterrupted || gen !== speechGeneration) {
       return;
     }
     if (idx >= chunks.length) {
+      activeUtterance = null;
       dorotaCore.classList.remove("active");
-      if (!isListening) {
-        voiceBtn.textContent = "Speak";
-      }
+      if (!isListening) voiceBtn.textContent = "Speak";
       clapCooldownUntil = performance.now() + 1200;
       if (onEnd) {
         onEnd();
@@ -285,22 +305,77 @@ function speakReply(text, onEnd) {
       return;
     }
     const utterance = new SpeechSynthesisUtterance(chunks[idx++]);
-    if (chosen) {
-      utterance.voice = chosen;
-    }
+    activeUtterance = utterance;
+    if (chosen) utterance.voice = chosen;
     utterance.pitch = 1.05;
     utterance.rate = 0.98;
     utterance.onend = speakNext;
     utterance.onerror = () => {
+      activeUtterance = null;
       dorotaCore.classList.remove("active");
       if (!isListening) voiceBtn.textContent = "Speak";
-      if (handsFreeActive && !isBusy) {
-        setTimeout(() => startListening(), 300);
-      }
+      if (handsFreeActive && !isBusy) setTimeout(() => startListening(), 300);
     };
     window.speechSynthesis.speak(utterance);
   }
-  speakNext();
+  // Short delay after cancel() prevents Chrome from clipping the start of the sentence
+  setTimeout(speakNext, 60);
+}
+
+async function speakReply(text, onEnd) {
+  if (!ttsToggle.checked) {
+    if (onEnd) {
+      onEnd();
+    } else if (handsFreeActive && !isBusy) {
+      startListening();
+    }
+    return;
+  }
+
+  stopAllSpeech();
+  const myGen = speechGeneration;
+  dorotaCore.classList.add("active");
+  voiceBtn.textContent = "Interrupt";
+
+  try {
+    const res = await fetch("/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok || myGen !== speechGeneration) {
+      throw new Error("TTS unavailable");
+    }
+    const blob = await res.blob();
+    if (myGen !== speechGeneration) return;
+
+    const url = URL.createObjectURL(blob);
+    currentAudioUrl = url;
+    const audio = new Audio(url);
+    currentAudio = audio;
+
+    audio.addEventListener("ended", () => {
+      if (myGen !== speechGeneration) return;
+      stopAllSpeech();
+      clapCooldownUntil = performance.now() + 1000;
+      if (onEnd) {
+        onEnd();
+      } else if (handsFreeActive && !isBusy) {
+        startListening();
+      }
+    });
+
+    audio.addEventListener("error", () => {
+      if (myGen !== speechGeneration) return;
+      stopAllSpeech();
+      browserSpeakFallback(text, myGen, onEnd);
+    });
+
+    await audio.play();
+  } catch (_err) {
+    if (myGen !== speechGeneration) return;
+    browserSpeakFallback(text, myGen, onEnd);
+  }
 }
 
 async function startClapWake() {
@@ -330,8 +405,8 @@ async function startClapWake() {
         if (amp > peak) peak = amp;
       }
 
-      // Voice barge-in: require a strong sustained voice/clap so Dorota's own speaker doesn't interrupt herself.
-      if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      // Voice barge-in: require a strong sustained voice/clap so Maya's own speaker doesn't interrupt herself.
+      if (isSpeakingNow()) {
         if (peak > 0.65) {
           bargeInFrames += 1;
           if (bargeInFrames >= 6) {

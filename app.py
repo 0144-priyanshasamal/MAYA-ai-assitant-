@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 from datetime import date
+import json as _json
 import os
+import re as _re
 
+import edge_tts
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -88,6 +91,10 @@ class SearchRequest(BaseModel):
 
 class EmailDraftRequest(BaseModel):
     instruction: str
+
+
+class TTSRequest(BaseModel):
+    text: str
 
 
 @app.get("/health")
@@ -311,6 +318,32 @@ def search_on_site(req: SearchRequest):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True, "reply": msg}
+
+
+@app.post("/tts")
+async def text_to_speech(req: TTSRequest):
+    raw = req.text.strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Text cannot be empty.")
+
+    # Strip simple markdown markers so speech sounds natural
+    clean = _re.sub(r"[*_`#]+", "", raw)
+    clean = " ".join(clean.split())[:1500]
+    voice = os.getenv("TTS_VOICE", "en-GB-SoniaNeural").strip() or "en-GB-SoniaNeural"
+
+    try:
+        communicate = edge_tts.Communicate(clean, voice=voice)
+        audio_chunks = []
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_chunks.append(chunk["data"])
+        audio_bytes = b"".join(audio_chunks)
+        if not audio_bytes:
+            raise RuntimeError("Empty audio stream")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"TTS failed: {exc}") from exc
+
+    return Response(content=audio_bytes, media_type="audio/mpeg")
 
 
 @app.post("/emails/draft")

@@ -11,6 +11,8 @@ class LiveInfoError(Exception):
 
 _LOCATION_CACHE: tuple[float, dict] | None = None
 _LOCATION_TTL_SECONDS = 1800.0
+_WEATHER_CACHE: dict[str, tuple[float, str]] = {}
+_WEATHER_TTL_SECONDS = 300.0
 
 
 _WMO_CODES = {
@@ -98,26 +100,56 @@ def get_weather(city: str | None = None, timeout: float = 10.0) -> str:
         lon = loc["lon"]
         label = loc["city"]
 
+    cache_key = label.lower()
+    now = time.monotonic()
+    cached = _WEATHER_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _WEATHER_TTL_SECONDS:
+        return cached[1]
+
     try:
         w_res = requests.get(
             f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
             "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code",
             timeout=timeout,
         )
-        if w_res.status_code >= 400:
-            raise LiveInfoError(f"Weather API error ({w_res.status_code}).")
-        current = w_res.json()["current"]
-        temp = current["temperature_2m"]
-        hum = current["relative_humidity_2m"]
-        wind = current["wind_speed_10m"]
-        desc = _WMO_CODES.get(current.get("weather_code"), "current conditions")
-        return (
+        if w_res.status_code < 400:
+            current = w_res.json()["current"]
+            temp = current["temperature_2m"]
+            hum = current["relative_humidity_2m"]
+            wind = current["wind_speed_10m"]
+            desc = _WMO_CODES.get(current.get("weather_code"), "current conditions")
+            reply = (
+                f"Current weather in {label}: {temp}°C, {desc}, "
+                f"humidity {hum}%, wind {wind} km/h."
+            )
+            _WEATHER_CACHE[cache_key] = (now, reply)
+            return reply
+    except (requests.RequestException, KeyError, ValueError, TypeError):
+        pass
+
+    # Fallback provider (wttr.in) if Open-Meteo rate-limits (429) on shared cloud IPs
+    try:
+        wttr_res = requests.get(
+            f"https://wttr.in/{quote_plus(label)}?format=j1",
+            headers={"User-Agent": "MayaAssistant/1.0"},
+            timeout=timeout,
+        )
+        if wttr_res.status_code >= 400:
+            raise LiveInfoError(f"Weather API error ({wttr_res.status_code}).")
+        cond = wttr_res.json()["current_condition"][0]
+        temp = cond["temp_C"]
+        hum = cond["humidity"]
+        wind = cond["windspeedKmph"]
+        desc = cond["weatherDesc"][0]["value"].lower()
+        reply = (
             f"Current weather in {label}: {temp}°C, {desc}, "
             f"humidity {hum}%, wind {wind} km/h."
         )
+        _WEATHER_CACHE[cache_key] = (now, reply)
+        return reply
     except requests.RequestException as exc:
         raise LiveInfoError(f"Network error fetching weather: {exc}") from exc
-    except (KeyError, ValueError, TypeError) as exc:
+    except (KeyError, IndexError, ValueError, TypeError) as exc:
         raise LiveInfoError("Unexpected weather response format.") from exc
 
 

@@ -8,6 +8,7 @@ client = TestClient(app_module.app)
 
 def test_get_location_and_weather_endpoints(monkeypatch):
     live_info._LOCATION_CACHE = None
+    live_info._WEATHER_CACHE.clear()
 
     def fake_get(url, timeout=10):
         class FakeResp:
@@ -71,3 +72,38 @@ def test_get_news_endpoint(monkeypatch):
     assert res.status_code == 200
     assert len(res.json()["headlines"]) == 2
     assert "ISRO launches new satellite" in res.json()["reply"]
+
+
+def test_weather_falls_back_to_wttr_on_429(monkeypatch):
+    live_info._LOCATION_CACHE = None
+    live_info._WEATHER_CACHE.clear()
+
+    def fake_get(url, headers=None, timeout=10):
+        class FakeResp:
+            def __init__(self, status_code, payload):
+                self.status_code = status_code
+                self._payload = payload
+
+            def json(self):
+                return self._payload
+
+        if "geocoding-api.open-meteo.com" in url:
+            return FakeResp(200, {"results": [{"name": "Delhi", "latitude": 28.6, "longitude": 77.2}]})
+        if "api.open-meteo.com" in url:
+            return FakeResp(429, {})
+        if "wttr.in" in url:
+            return FakeResp(200, {
+                "current_condition": [{
+                    "temp_C": "21",
+                    "humidity": "50",
+                    "windspeedKmph": "9",
+                    "weatherDesc": [{"value": "Sunny"}],
+                }]
+            })
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    monkeypatch.setattr(live_info.requests, "get", fake_get)
+    res = client.get("/weather?city=Delhi")
+    assert res.status_code == 200
+    assert "21°C" in res.json()["reply"]
+    assert "sunny" in res.json()["reply"]

@@ -339,6 +339,12 @@ async function speakReply(text, onEnd) {
   dorotaCore.classList.add("active");
   voiceBtn.textContent = "Interrupt";
 
+  // Speak short 2-4 word confirmations immediately (~50ms) instead of waiting on /tts round-trip
+  if (text.trim().length <= 35 && "speechSynthesis" in window) {
+    browserSpeakFallback(text, myGen, onEnd);
+    return;
+  }
+
   try {
     const res = await fetch("/tts", {
       method: "POST",

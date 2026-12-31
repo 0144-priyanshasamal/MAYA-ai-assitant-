@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+requests
+pypdf
+python-multipart
+python-dotenv
+pytest
+httpx
+SpeechRecognition
+pyaudio
+pyttsx3
+pillow

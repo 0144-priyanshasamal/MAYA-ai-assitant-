@@ -1,0 +1,8 @@
+{
+  "name": "Maya — Personal AI HUD",
+  "short_name": "Maya",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#030912",
+  "theme_color": "#00e5ff"
+}

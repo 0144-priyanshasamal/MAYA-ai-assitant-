@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAYA // Personal AI HUD</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <meta name="theme-color" content="#00e5ff" />
+  <link rel="stylesheet" href="/static/style.css?v=36" />
+  <script src="/static/app.js?v=36" defer></script>
+</head>
+<body>
+  <main class="hud-shell">
+    <header class="hud-topbar">
+      <div class="hud-brand">
+        <div id="dorota-core" class="dorota-core" title="Dorota Core">
+          <div class="core-ring core-ring-outer"></div>
+          <div class="core-ring core-ring-inner"></div>
+          <div class="core-center"></div>
+        </div>
+        <div>
+          <h1>MAYA <span class="hud-tag">PERSONAL AI HUD</span></h1>
+          <div id="hud-clock" class="hud-clock">--:--:--</div>
+        </div>
+      </div>
+
+      <div class="hud-gauges">
+        <div class="gauge-card">
+          <svg class="progress-svg" viewBox="0 0 44 44">
+            <circle class="gauge-bg" cx="22" cy="22" r="18"></circle>
+            <circle id="progress-arc" class="gauge-fg" cx="22" cy="22" r="18"></circle>
+          </svg>
+          <div>
+            <div id="progress-pct" class="gauge-val">0%</div>
+            <div class="gauge-lbl">TASKS</div>
+          </div>
+        </div>
+        <div class="gauge-card">
+          <div id="stat-docs" class="gauge-val">0</div>
+          <div class="gauge-lbl">DOCS</div>
+        </div>
+        <div class="gauge-card">
+          <div id="stat-mems" class="gauge-val">0</div>
+          <div class="gauge-lbl">MEMORIES</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="always-listen-btn" class="btn-hud" type="button">Always Listen: OFF</button>
+        <button id="clap-btn" class="btn-hud" type="button">Clap Wake: OFF</button>
+        <button id="email-btn" class="btn-hud" type="button">Read Emails</button>
+        <select id="voice-select" class="voice-select" title="Select Dorota's voice"></select>
+        <label id="tts-label" class="voice-toggle">
+          <input id="tts-toggle" type="checkbox" checked />
+          Speak replies
+        </label>
+        <button id="clear-history-btn" class="btn-secondary" type="button">Clear history</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="chat-panel hud-panel">
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+
+        <form id="chat-form" class="chat-form">
+          <input
+            id="message-input"
+            type="text"
+            placeholder="Command Dorota, ask about your docs, or plan your day..."
+            autocomplete="off"
+          />
+          <button id="voice-btn" class="btn-hud hidden" type="button">Speak</button>
+          <button id="send-btn" class="btn-hud-primary" type="submit">Send</button>
+        </form>
+        <p id="voice-note" class="hint hidden">
+          Browser speech recognition may send audio to an online service. Double-clap wakes Dorota when Clap Wake is ON.
+        </p>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel-box hud-panel">
+          <div class="panel-header">
+            <h2>Vision Scanner</h2>
+            <button id="cam-toggle-btn" class="btn-hud" type="button">Start Camera</button>
+          </div>
+          <div class="vision-stage">
+            <video id="vision-video" autoplay playsinline muted class="hidden"></video>
+            <canvas id="vision-canvas" class="hidden"></canvas>
+            <p id="vision-status" class="hint">Camera offline. Start camera to scan objects.</p>
+          </div>
+          <div class="vision-controls">
+            <input id="vision-prompt" type="text" placeholder="Optional: What is this object?" />
+            <button id="scan-btn" class="btn-hud-primary" type="button" disabled>Scan Object</button>
+            <button id="screen-scan-btn" class="btn-hud" type="button">Scan Screen</button>
+          </div>
+        </section>
+
+        <section id="proposals-box" class="panel-box hud-panel hidden">
+          <h2>Proposed Tasks (Review &amp; Approve)</h2>
+          <p class="hint">Nothing is saved until you click <strong>Approve &amp; Save</strong>.</p>
+          <ul id="proposal-list" class="item-list"></ul>
+          <button id="approve-tasks-btn" class="btn-primary" type="button">Approve &amp; Save</button>
+        </section>
+
+        <section class="panel-box hud-panel">
+          <div class="panel-header">
+            <h2>Saved Tasks</h2>
+            <div class="task-actions">
+              <button id="gcal-sync-btn" class="btn-export" type="button">Sync Google</button>
+              <a href="/calendar.ics" download="study-tasks.ics" class="btn-export">Export .ics</a>
+            </div>
+          </div>
+          <p id="sync-status" class="hint"></p>
+          <ul id="task-list" class="item-list"></ul>
+        </section>
+
+        <section class="panel-box hud-panel">
+          <h2>Documents (PDF / TXT)</h2>
+          <form id="upload-form" class="upload-form">
+            <input id="file-input" type="file" accept=".pdf,.txt" />
+            <button id="upload-btn" type="submit">Upload</button>
+          </form>
+          <p id="upload-status" class="hint"></p>
+          <ul id="doc-list" class="item-list"></ul>
+        </section>
+
+        <section class="panel-box hud-panel">
+          <h2>Saved Memory</h2>
+          <p class="hint">
+            Deleted facts are removed from long-term memory, but may still appear in past chat messages until you click <strong>Clear history</strong>.
+          </p>
+          <ul id="memory-list" class="item-list"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
